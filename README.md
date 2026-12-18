@@ -1,6 +1,6 @@
 # ps-line-scan：設備 QR 掃描頁
 
-柬廠設備保養系統（ps-line）前台的掃描頁，發佈在 <https://eddiesu.github.io/ps-line-scan/>。
+柬廠設備保養系統（ps-line）前台的掃描頁，發佈在 <https://sheico-cambodia.github.io/ps-line-scan/>。
 
 ## 這一頁做什麼
 

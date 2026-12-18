@@ -32,6 +32,15 @@ ps-line 前台每一頁的標題列「掃描」與首頁的「掃描設備 QR」
 | `v1/i18n.js` | 中文、柬文、英文字串 |
 | `vendor/jsQR-1.4.0.js` | QR 解碼套件 [jsQR](https://github.com/cozmo/jsQR) 1.4.0 的 `dist/jsQR.js`，原封不動；授權 Apache-2.0，全文在 `vendor/jsQR-LICENSE`。瀏覽器有內建的 `BarcodeDetector` 時（Android 的 Chrome）不會載入它。 |
 
+## 推播測試頁（暫時的）
+
+`push-test/` 是 2026-12-18 放的測試頁，網址 <https://sheico-cambodia.github.io/ps-line-scan/push-test/>，用來確認設備保養系統能不能把「新叫修」的通知發到員工手機。手機瀏覽器只准 HTTPS 網頁收推播，設備保養系統是 HTTP，所以先在這裡試。iPhone 要先把這一頁「加入主畫面」、從桌面圖示打開，才收得到通知（Apple 的規定，iOS 16.4 以上）。
+
+- 頁面只登記這支手機的通知，不記工號、姓名或其他資料，也不呼叫任何 API。按「把登記資料送到 DEV」時，登記資料放在網址上跳到 DEV 的工號設定頁，順便看那裡讀不讀得到手機記的工號。
+- service worker 只管 `push-test/` 這個資料夾，不影響掃描頁。
+- `push.js` 裡的通知公鑰是測試專用的，私鑰不在這個 repo；正式上線換一組。
+- 測完就刪掉這個資料夾，正式的通知頁照 ps-line 的規格另外做。
+
 ## 測試
 
 ```bash

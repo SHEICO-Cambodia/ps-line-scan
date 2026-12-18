@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2b5c8a">
+<!-- 測試用的頁面：確認設備保養系統能不能發通知到手機。測完就刪，正式的通知頁另外照規格做 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>推播測試</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="push.js"></script>
+</head>
+<body>
+<main>
+  <h1>推播測試</h1>
+  <p>這一頁只用來測試設備保養系統能不能發通知到這支手機，不記工號、姓名或其他個人資料。</p>
+
+  <section id="install" hidden>
+    <h2>iPhone 要先加入主畫面</h2>
+    <ol>
+      <li>用 Safari 打開這一頁（LINE、Telegram 等 App 裡面的瀏覽器不行）。</li>
+      <li>按畫面下方的「分享」（方框加向上的箭頭）。</li>
+      <li>往下找「加入主畫面」，按下去，再按右上角的「加入」。</li>
+      <li>回到手機桌面，點「推播測試」圖示打開這一頁，再按下面的「開啟通知」。</li>
+    </ol>
+    <p class="hint">需要 iOS 16.4 以上。</p>
+  </section>
+
+  <p id="status" role="status"></p>
+  <button id="enable" type="button" hidden>開啟通知</button>
+
+  <section id="after" hidden>
+    <button id="local" type="button">讓這支手機自己跳一則通知</button>
+    <button id="send" type="button">把登記資料送到 DEV</button>
+    <p class="hint">按「把登記資料送到 DEV」會打開設備保養 DEV 的工號設定頁。請看那一頁有沒有顯示你設過的工號，再告訴我結果；我收到後從伺服器發一則測試通知過來。</p>
+  </section>
+
+  <details>
+    <summary>環境資訊</summary>
+    <pre id="env"></pre>
+  </details>
+</main>
+</body>
+</html>

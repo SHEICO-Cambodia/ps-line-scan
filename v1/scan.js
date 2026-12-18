@@ -1,11 +1,14 @@
 // 掃描頁：開後鏡頭即時掃設備的 QR，讀到 SAP 資產號就跳回設備保養前台的設備頁。
-// 規格在 ps-line 的 openspec/changes/maint-scan-page（設計 D2 到 D5）。不存資料、不呼叫 ps-line 的 API。
-// 改版時 index.html 與下面兩行 import 的 ?v= 一起改，手機才不會用到快取的舊檔。
-import { MSG } from './i18n.js?v=1'
-import { LANGS, assetFrom, pickBase, pickLang, target } from './parse.js?v=1'
+// 規格在 ps-line 的 machine-maintenance spec「前台掃描頁」與 openspec/changes/maint-scan-page 的設計。
+// 不存、不送出資產號或工號，不呼叫 ps-line 的 API；只在手機上記住語言選擇。
+import { MSG } from './i18n.js'
+import { LANGS, assetFrom, pickBase, pickLang, target } from './parse.js'
 
 const LANG_KEY = 'ps-line-scan.lang'
 const HTML_LANG = { zh: 'zh-Hant-TW', km: 'km', en: 'en' }
+const JSQR = new URL('../vendor/jsQR-1.4.0.js', import.meta.url).href
+// LINE、Facebook、Instagram 的 App 內建瀏覽器：多半開不了相機，又不會跳權限對話框，直接請他改用瀏覽器
+const IN_APP = /\bLine\/|\bFBAN\/|\bFBAV\/|\bInstagram\b/.test(navigator.userAgent)
 const params = new URLSearchParams(location.search)
 const base = pickBase(params.get('base'))   // null＝帶了白名單以外的網站：停下來警告，不猜（設計 D2）
 
@@ -18,6 +21,7 @@ const ctx = canvas.getContext('2d', { willReadFrequently: true })
 
 let lang = pickLang(params.get('lang'), storeGet(LANG_KEY), navigator.language)
 let stream = null      // 開著的鏡頭
+let starting = false   // 正在開鏡頭（等權限）；pageshow 與 visibilitychange 可能同時叫 start()
 let timer = 0          // 下一次解碼
 let detector = null    // 瀏覽器內建的 BarcodeDetector；沒有就用 jsQR
 let ready = null       // 解碼器準備好的 Promise
@@ -62,39 +66,45 @@ async function makeDetector() {
   // iPhone 的 Safari 沒有 BarcodeDetector：要用時才載入 jsQR（約 250 KB），Android 不必下載
   await new Promise((resolve, reject) => {
     const s = document.createElement('script')
-    s.src = 'vendor/jsQR.js?v=1'
+    s.src = JSQR
     s.onload = resolve
     s.onerror = reject
     document.head.append(s)
   })
 }
 
+/** 這一格畫面讀到的 QR 內容（可能好幾個）。 */
 async function decode() {
-  if (detector) return (await detector.detect(video))[0]?.rawValue ?? null
-  const k = Math.min(1, 800 / Math.max(video.videoWidth, video.videoHeight))   // 縮到長邊 800 像素以內
-  canvas.width = Math.round(video.videoWidth * k)
-  canvas.height = Math.round(video.videoHeight * k)
-  ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
-  const img = ctx.getImageData(0, 0, canvas.width, canvas.height)
-  return window.jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' })?.data ?? null
+  if (detector) return (await detector.detect(video)).map((c) => c.rawValue)
+  // jsQR：只取畫面中央的正方形（取景框附近），不縮小整個畫面，小標籤才讀得到；邊長最多 900 像素
+  const w = video.videoWidth
+  const h = video.videoHeight
+  const side = Math.round(Math.min(w, h) * 0.75)
+  const out = Math.min(side, 900)
+  canvas.width = out
+  canvas.height = out
+  ctx.drawImage(video, (w - side) / 2, (h - side) / 2, side, side, 0, 0, out, out)
+  const img = ctx.getImageData(0, 0, out, out)
+  const hit = window.jsQR(img.data, out, out, { inversionAttempts: 'attemptBoth' })
+  return hit ? [hit.data] : []
 }
 
 async function tick() {
   timer = 0
   if (!stream) return
   if (video.readyState >= 2 && video.videoWidth) {
-    const text = await decode().catch(() => null)
+    const texts = await decode().catch(() => [])
     if (!stream) return
-    if (text) {
-      found(text)
+    if (texts.length) {
+      found(texts)
       if (done) return
     }
   }
   timer = setTimeout(tick, 150)
 }
 
-function found(text) {
-  const id = assetFrom(text)
+function found(texts) {
+  const id = texts.map(assetFrom).find(Boolean)   // 畫面裡同時有別的 QR 時，取第一個是設備的
   if (id) return go(id)
   say('notMachine', 'err')
   clearTimeout(back)
@@ -106,21 +116,36 @@ function go(id) {
   stop()
   navigator.vibrate?.(80)
   say('opening', 'ok', { id })
-  location.assign(target(base, id))
+  // 取代掃描頁：在設備頁按上一頁，回到打開掃描頁的前台頁面；要掃下一台按標題列的「掃描」
+  location.replace(target(base, id))
 }
 
 // ───────────── 鏡頭 ─────────────
 
 async function start() {
-  if (!base || stream || done || document.hidden) return
+  if (!base || stream || starting || done || document.hidden) return
+  if (IN_APP) return say('inApp', 'err')
   if (!navigator.mediaDevices?.getUserMedia) return say('unsupported', 'err')
+  starting = true
+  try {
+    await open()
+  } finally {
+    starting = false
+  }
+}
+
+async function open() {
   say('starting')
   // 解碼器跟鏡頭同時準備；載入失敗下次重來
   const loading = (ready ??= makeDetector().catch((e) => { ready = null; throw e }))
   loading.catch(() => {})   // 鏡頭先失敗時，不留未處理的錯誤
   let s
   try {
-    s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+    // 要求較高解析度：jsQR 讀小標籤需要足夠的像素；拿不到就用鏡頭能給的
+    s = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: false,
+    })
   } catch (e) {
     const key = e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'denied'
       : e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError' ? 'noCamera' : 'failed'
@@ -132,7 +157,7 @@ async function start() {
     s.getTracks().forEach((t) => t.stop())
     return say('failed', 'err', { name: 'jsQR' })
   }
-  if (stream || done || document.hidden) {   // 等權限的時候切走了，或已經開了另一個
+  if (done || document.hidden) {   // 等權限的時候切走了
     s.getTracks().forEach((t) => t.stop())
     return
   }
@@ -171,7 +196,7 @@ $('manual').addEventListener('submit', (e) => {
   if (id) go(id)
   else say('badInput', 'err')
 })
-// 切到背景就關鏡頭（相機指示燈才會熄），回來再開；從設備頁按上一頁回來時，瀏覽器從快取還原這一頁，要重新開
+// 切到背景就關鏡頭（相機指示燈才會熄），回來再開；瀏覽器從快取還原這一頁時（pageshow）也重開
 document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()))
 window.addEventListener('pagehide', stop)
 window.addEventListener('pageshow', (e) => {

@@ -1,7 +1,12 @@
-// node --test：parse.js 的規則，對應 ps-line openspec/changes/maint-scan-page 的 spec 情境
+// node --test：parse.js 的規則，對應 ps-line machine-maintenance spec「前台掃描頁」的情境
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { assetFrom, pickBase, pickLang, target } from '../parse.js'
+
+// 測 index.html 現在用的那個版本資料夾（v1/、v2/…），改版後不必改這裡
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
+const dir = html.match(/src="(v\d+)\/scan\.js"/)[1]
+const { assetFrom, pickBase, pickLang, target } = await import(`../${dir}/parse.js`)
 
 const PROD = 'http://schedule.sheico.com.kh'
 const DEV = 'http://schedule-dev.sheico.com.kh'

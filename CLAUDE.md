@@ -11,7 +11,7 @@ DEV 與 PROD 共用這一頁，推上 `main` 一兩分鐘後兩邊同時生效�
 1. `node --test` 通過。
 2. 本機開 `python -m http.server 8765 --bind 127.0.0.1`，瀏覽器開 `http://localhost:8765/?base=http%3A%2F%2Fschedule-dev.sheico.com.kh`，手動輸入一個 DEV 上有的 SAP 資產號，確認跳回 DEV 的設備頁。
 3. 改到鏡頭或解碼的程式時，再請使用者用 iPhone（Safari）與 Android（Chrome）各實測一次。
-4. 照 `README.md`「發版」改 `?v=` 版本號。
+4. 照 `README.md`「發版」換一個新的版本資料夾（`v1/` → `v2/`），不要改已發佈的版本資料夾裡的檔案。
 
 ps-line 前台的「掃描」按鈕上了 PROD 之後，推 `main` 視同 PROD 部署，要先取得使用者同意。改動走分支與 PR，不直接 commit 到 `main`。
 

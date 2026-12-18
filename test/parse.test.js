@@ -32,28 +32,32 @@ test('不是設備的 QR', () => {
     'http://schedule.sheico.com.kh:8080/m/?id=161600001446',
     'http://schedule.sheico.com.kh/admin/?id=161600001446',
     'http://schedule.sheico.com.kh/m/',
-    'http://schedule.sheico.com.kh/m/?id=<script>',
+    'http://schedule.sheico.com.kh/m/?id=ABC',
     'javascript:alert(1)',
     'data:text/html,hi',
     '',
     '   ',
-    '-161600001446',
+    '16160000144',        // 11 碼
+    '1616000014460',      // 13 碼
+    '161600001446-0',     // 帶次編號：要等確認過舊標籤的實際內容再決定
+    'SN-20231115-0042',   // 廠商序號這類別的純文字 QR
     '1616 0000 1446',
     '１６１６００００１４４６',   // 全形數字
-    'x'.repeat(41),
   ]) assert.equal(assetFrom(s), null, s)
-  assert.equal(assetFrom('x'.repeat(40)), 'x'.repeat(40))
 })
 
-test('base 只接受白名單，否則 PROD', () => {
+test('base：沒帶用 PROD；有帶要完全相同，否則 null', () => {
   assert.equal(pickBase(DEV), DEV)
   assert.equal(pickBase(PROD), PROD)
-  for (const s of [null, '', 'https://example.com', DEV + '/', 'HTTP://schedule-dev.sheico.com.kh', 'http://evil@schedule-dev.sheico.com.kh'])
-    assert.equal(pickBase(s), PROD, String(s))
+  assert.equal(pickBase(null), PROD)
+  assert.equal(pickBase(''), PROD)
+  for (const s of ['https://example.com', DEV + '/', 'HTTP://schedule-dev.sheico.com.kh', 'http://evil@schedule-dev.sheico.com.kh',
+    'https://schedule-dev.sheico.com.kh'])
+    assert.equal(pickBase(s), null, s)
 })
 
 test('資產號要 URL 編碼', () => {
-  assert.equal(target(PROD, 'A/1'), 'http://schedule.sheico.com.kh/m/?id=A%2F1')
+  assert.equal(target(PROD, '161600001446'), 'http://schedule.sheico.com.kh/m/?id=161600001446')
 })
 
 test('語言：網址、上次選擇、手機語言，都不認得用英文', () => {

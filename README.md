@@ -6,7 +6,7 @@
 
 設備上現有的資產標籤，QR 只有 SAP 資產號（例：`161600001446`），手機內建相機掃了只看到一串數字，不會打開設備頁。要讓網頁自己開相機掃，手機瀏覽器只准 HTTPS 網站這樣做，而 ps-line 目前只有 http。所以把「開相機、解碼、跳轉」這一小段獨立出來，放在 GitHub Pages（自帶 HTTPS），讀到資產號後跳回 ps-line 的設備頁 `/m/?id=<SAP 資產號>`。
 
-規格與決策紀錄在 ps-line repo：`openspec/changes/maint-scan-page/`（歸檔後在 `openspec/changes/archive/`）與 `docs/adr/0016-scan-page-on-github-pages.md`。ps-line 整站改成 HTTPS 之後，掃描會搬回前台，這一頁就退場。
+規格以 ps-line 的 machine-maintenance spec「前台掃描頁」需求為準，要改這一頁的行為，先改那份 spec。規格與決策紀錄在 ps-line repo：`openspec/changes/maint-scan-page/`（歸檔後在 `openspec/changes/archive/`）與 `docs/adr/0016-scan-page-on-github-pages.md`。ps-line 整站改成 HTTPS 之後，掃描會搬回前台，這一頁就退場。
 
 ## 怎麼用
 
@@ -14,12 +14,12 @@ ps-line 前台每一頁的標題列「掃描」與首頁的「掃描設備 QR」
 
 | 參數 | 意思 |
 |---|---|
-| `base` | 讀到資產號後要跳回的網站。只接受 `parse.js` 裡 `SITES` 白名單的網址，要完全相同；沒帶或不符合就用 PROD。 |
+| `base` | 讀到資產號後要跳回的網站。沒帶就用 PROD；有帶就要跟 `parse.js` 裡 `SITES` 白名單的一個完全相同，不符合時掃描頁停下來警告，不開相機、也不跳轉。 |
 | `lang` | `zh`、`km`、`en`。沒帶就用這一頁上次選的語言，再沒有就看手機語言。 |
 
-認得兩種 QR：只有 SAP 資產號的舊標籤，以及 ps-line 自己印的 QR（白名單網站的 `/m/?id=`）。兩種都跳到 `base` 那一台。其他內容顯示「這不是設備的 QR Code」並繼續掃。相機打不開時，可以手動輸入 SAP 資產號。
+認得兩種 QR：只有 SAP 資產號（12 位數字）的舊標籤，以及 ps-line 自己印的 QR（白名單網站的 `/m/?id=`）。兩種都跳到 `base` 那一台。其他內容顯示「這不是設備的 QR Code」並繼續掃。下方一律有手動輸入 SAP 資產號的欄位，相機打不開時用它。
 
-這一頁不存資料、不呼叫 ps-line 的 API，也不經手工號。
+這一頁不存、不送出資產號、工號或其他資料，也不呼叫 ps-line 的 API；只在這支手機上記住語言選擇。
 
 ## 檔案
 

@@ -7,7 +7,7 @@ import { LANGS, assetFrom, pickBase, pickLang, target } from './parse.js?v=1'
 const LANG_KEY = 'ps-line-scan.lang'
 const HTML_LANG = { zh: 'zh-Hant-TW', km: 'km', en: 'en' }
 const params = new URLSearchParams(location.search)
-const base = pickBase(params.get('base'))
+const base = pickBase(params.get('base'))   // null＝帶了白名單以外的網站：停下來警告，不猜（設計 D2）
 
 const $ = (id) => document.getElementById(id)
 const video = $('video')
@@ -43,7 +43,7 @@ function say(key, kind = '', vars = {}) {
 function render() {
   document.documentElement.lang = HTML_LANG[lang]
   document.title = T('title')
-  const host = new URL(base).host
+  const host = base ? new URL(base).host : '—'
   for (const el of document.querySelectorAll('[data-t]')) el.textContent = T(el.dataset.t, { host })
   say(...shown)
 }
@@ -112,7 +112,7 @@ function go(id) {
 // ───────────── 鏡頭 ─────────────
 
 async function start() {
-  if (stream || done || document.hidden) return
+  if (!base || stream || done || document.hidden) return
   if (!navigator.mediaDevices?.getUserMedia) return say('unsupported', 'err')
   say('starting')
   // 解碼器跟鏡頭同時準備；載入失敗下次重來
@@ -159,7 +159,12 @@ langSel.addEventListener('change', () => {
   storeSet(LANG_KEY, lang)
   render()
 })
-$('back').href = base + '/m/'
+if (base) $('back').href = base + '/m/'
+else {
+  $('back').hidden = true
+  for (const el of $('manual').elements) el.disabled = true
+  shown = ['badBase', 'err']
+}
 $('manual').addEventListener('submit', (e) => {
   e.preventDefault()
   const id = assetFrom($('asset').value)

@@ -1,0 +1,25 @@
+/* 掃描頁：手機單欄；字至少 16px，iPhone 點輸入框時才不會自動放大 */
+:root { color-scheme: light dark; --line: #8886; --muted: #888; --err: #d33; --ok: #2a2; }
+body { margin: 0; font: 17px/1.5 system-ui, -apple-system, "Noto Sans Khmer", "Khmer OS", sans-serif; }
+header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-bottom: 1px solid var(--line);
+}
+h1 { font-size: 1.2rem; margin: 0; }
+select, input, button { font: inherit; }
+main { max-width: 640px; margin: 0 auto; padding: 12px; display: grid; gap: 12px; }
+.view { position: relative; aspect-ratio: 3 / 4; max-height: 60vh; background: #000; border-radius: 8px; overflow: hidden; }
+video { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* 取景框：框外變暗，提示把 QR 放在中間 */
+.frame { position: absolute; inset: 22% 15%; border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 100vmax #0006; }
+#status { margin: 0; min-height: 1.5em; }
+#status.err { color: var(--err); }
+#status.ok { color: var(--ok); }
+#manual { display: grid; gap: 4px; }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; }
+.row button { min-height: 44px; padding: 0 16px; }
+footer {
+  max-width: 640px; margin: 0 auto; padding: 12px;
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--muted); font-size: .9rem;
+}

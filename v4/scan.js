@@ -90,7 +90,7 @@ async function decode() {
   const w = video.videoWidth
   const h = video.videoHeight
   if (detector) return centred(await detector.detect(video), w, h)
-  return readCrops((side) => jsqr(w, h, side), w, h, (texts) => choose(texts, base, want).say === 'go')
+  return readCrops((side) => jsqr(w, h, side), w, h, (texts) => choose(texts, want).say === 'go')
 }
 
 /** jsQR 看畫面中央邊長 side 的正方形。不縮小整個畫面，小標籤才讀得到；最多 900 像素。 */
@@ -118,10 +118,10 @@ async function tick() {
 }
 
 function found(texts) {
-  const r = choose(texts, base, want)
+  const r = choose(texts, want)
   if (r.say === 'go') return go(r.label)
   // 掃到的不能用：說明原因、繼續掃，幾秒後換回提示
-  say(r.say, 'err', () => ({ got: r.label && names([r.label.kind]), want: want && names(want), host: r.label?.host }))
+  say(r.say, 'err', () => ({ got: r.label && names([r.label.kind]), want: want && names(want) }))
   back = setTimeout(hint, 3000)
 }
 

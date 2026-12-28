@@ -5,11 +5,12 @@
 export const SITES = ['http://schedule.sheico.com.kh', 'http://schedule-dev.sheico.com.kh']
 export const LANGS = [['zh', '中文'], ['km', 'ខ្មែរ'], ['en', 'English']]
 
-const HOSTS = new Set(SITES.map((s) => new URL(s).hostname))
 // SAP 資產號：12 位數字，跟 ps-line 建檔的規則相同（machine-maintenance-module 設計 D3）
 const SAP_NO = /^[0-9]{12}$/
-// 備品與儲位的編號：ps-line 資料表的流水號
-const ROW_ID = /^[1-9][0-9]{0,9}$/
+// 儲位的標籤：LOC-<廠代碼>-<儲位代碼>；儲位代碼的寫法由各廠自己訂
+const LOC = /^LOC-[A-Z0-9]{1,10}-\S(.{0,48}\S)?$/
+// 備品的標籤：料號，大寫英數與 -，至少一個字母；ps-line 新增料號時擋下不合規則的，才跟資產號、儲位分得開
+const PART_NO = /^(?!LOC-)(?=.*[A-Z])[A-Z0-9-]{1,50}$/
 
 /** 三種標籤，也是跳去的網址用的參數名稱：設備（SAP 資產號）、備品、儲位。 */
 export const KINDS = ['id', 'part', 'loc']
@@ -41,25 +42,16 @@ export function pickWant(value) {
   return hit.length ? hit : null
 }
 
-/** QR 內容 → { kind, id, host }；不是設備、備品或儲位的 QR 回 null。host 是標籤上寫的網站，舊資產標籤沒有。 */
+/** QR 內容 → { kind, id }；標籤只放代碼，網址不認。不是設備、備品或儲位的 QR 回 null。 */
 export function labelFrom(text) {
   const s = String(text ?? '').trim()
-  if (SAP_NO.test(s)) return { kind: 'id', id: s, host: null }
-  if (!/^https?:\/\//i.test(s)) return null
-  let u
-  try {
-    u = new URL(s)
-  } catch {
-    return null
-  }
-  // 系統自己印的 QR：白名單的網站、沒有埠號、路徑是 /m/，帶 id、part 或 loc
-  if (!HOSTS.has(u.hostname) || u.port || !['/m/', '/m'].includes(u.pathname)) return null
-  const kind = KINDS.find((k) => u.searchParams.get(k))
-  const id = kind && u.searchParams.get(kind).trim()
-  return kind && (kind === 'id' ? SAP_NO : ROW_ID).test(id) ? { kind, id, host: u.hostname } : null
+  if (SAP_NO.test(s)) return { kind: 'id', id: s }
+  if (LOC.test(s)) return { kind: 'loc', id: s }
+  if (PART_NO.test(s)) return { kind: 'part', id: s }
+  return null
 }
 
-/** 手動輸入 → SAP 資產號；只收資產號或設備 QR 的網址，其他回 null。 */
+/** 手動輸入 → SAP 資產號，其他回 null。 */
 export function assetFrom(text) {
   const label = labelFrom(text)
   return label?.kind === 'id' ? label.id : null
@@ -94,17 +86,13 @@ export function readCrops(read, w, h, enough) {
 
 /**
  * 讀到的 QR 內容（最靠近中央的在前）→ { say, label }。say 是 'go' 就跳去 label；其他是不跳的原因，同時是訊息的鍵：
- * notLabel 都不是認得的標籤；wrongKind 前台的畫面等的不是這一種；otherSite 標籤是另一個網站的。
- * 先挑種類對的，再看最靠近中央的那一張是哪個網站的：他對準的就是那一張，不改跳旁邊的。
- * 設備的 QR 不看網站，一律換成 base 那一台：資產號兩邊相同，備品與儲位的編號不一定。
+ * notLabel 都不是認得的標籤；wrongKind 前台的畫面等的不是這一種。先挑種類對的，再取最靠近中央的那一張。
  */
-export function choose(texts, base, want) {
+export function choose(texts, want) {
   const labels = texts.map(labelFrom).filter(Boolean)
   if (!labels.length) return { say: 'notLabel', label: null }
   const label = labels.find((l) => !want || want.includes(l.kind))
-  if (!label) return { say: 'wrongKind', label: labels[0] }
-  if (label.kind !== 'id' && label.host !== new URL(base).hostname) return { say: 'otherSite', label }
-  return { say: 'go', label }
+  return label ? { say: 'go', label } : { say: 'wrongKind', label: labels[0] }
 }
 
 /** 要跳去的頁面：一律在 base 那一台；不帶 lang，前台用手機記住的語言。 */

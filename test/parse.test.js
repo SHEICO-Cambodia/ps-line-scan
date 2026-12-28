@@ -18,14 +18,14 @@ const jump = (texts, base, want = null) => {
   return r.say === 'go' ? target(base, r.label) : r.say
 }
 
-test('舊資產標籤：只有 SAP 資產號', () => {
+test('設備：只有 SAP 資產號（舊資產標籤也是這樣）', () => {
   assert.equal(assetFrom('161600001446'), '161600001446')
   assert.equal(assetFrom('  161600001446\n'), '161600001446')
   assert.deepEqual(labelFrom('161600001446'), { kind: 'id', id: '161600001446', host: null })
   assert.equal(jump('161600001446', PROD), 'http://schedule.sheico.com.kh/m/?id=161600001446')
 })
 
-test('系統自己的 QR：白名單網站的 /m/?id=', () => {
+test('以前印的設備 QR：白名單網站的 /m/?id=', () => {
   assert.equal(assetFrom('http://schedule.sheico.com.kh/m/?id=161600001446'), '161600001446')
   assert.equal(assetFrom('http://schedule-dev.sheico.com.kh/m?id=161600001446'), '161600001446')
   assert.equal(assetFrom('HTTP://SCHEDULE.SHEICO.COM.KH/m/?id=161600001446'), '161600001446')
@@ -36,14 +36,25 @@ test('DEV 掃 PROD 的 QR 仍留在 DEV', () => {
   assert.equal(jump('http://schedule.sheico.com.kh/m/?id=161600001446', DEV), 'http://schedule-dev.sheico.com.kh/m/?id=161600001446')
 })
 
-test('備品與儲位的標籤：跳到同一個網址', () => {
+test('備品與儲位：只放代碼，跳到 base 那一台', () => {
+  assert.deepEqual(labelFrom(' WCB00000049\n'), { kind: 'part', id: 'WCB00000049', host: null })
+  assert.deepEqual(labelFrom('LOC-KM-A-01-01'), { kind: 'loc', id: 'LOC-KM-A-01-01', host: null })
+  assert.equal(jump('WCB00000049', PROD), 'http://schedule.sheico.com.kh/m/?part=WCB00000049')
+  assert.equal(jump('WCB00000049', DEV), 'http://schedule-dev.sheico.com.kh/m/?part=WCB00000049')
+  assert.equal(jump('LOC-KM-A-01-01', DEV), 'http://schedule-dev.sheico.com.kh/m/?loc=LOC-KM-A-01-01')
+  assert.equal(jump('LOC-KM-A 區/1', PROD), 'http://schedule.sheico.com.kh/m/?loc=LOC-KM-A%20%E5%8D%80%2F1')   // 儲位代碼的寫法由各廠自己訂
+  for (const s of ['400-10573X', 'A', 'XLOC-1', 'A'.repeat(50)]) assert.equal(labelFrom(s)?.kind, 'part', s)
+  for (const s of ['400-10573', 'LOC-', 'LOC-KM', 'LOC-KM-', 'loc-km-a', 'A'.repeat(51)]) assert.equal(labelFrom(s), null, s)
+})
+
+test('以前印的備品與儲位標籤：跳到同一個網址', () => {
   assert.equal(jump('http://schedule.sheico.com.kh/m/?part=1024', PROD), 'http://schedule.sheico.com.kh/m/?part=1024')
   assert.equal(jump('http://schedule-dev.sheico.com.kh/m/?loc=12', DEV), 'http://schedule-dev.sheico.com.kh/m/?loc=12')
   // 只比主機名稱，不看 http 或 https；跳去的網址用 base 的
   assert.equal(jump('https://schedule.sheico.com.kh/m/?part=1024', PROD), 'http://schedule.sheico.com.kh/m/?part=1024')
 })
 
-test('另一個網站的備品與儲位標籤：不跳，編號不一定相同', () => {
+test('以前印的、另一個網站的備品與儲位標籤：不跳，編號不一定相同', () => {
   assert.equal(jump('http://schedule.sheico.com.kh/m/?loc=12', DEV), 'otherSite')
   assert.equal(jump('http://schedule-dev.sheico.com.kh/m/?part=1024', PROD), 'otherSite')
 })
@@ -66,6 +77,8 @@ test('掃到別種標籤：不跳，說明掃到的是哪一種', () => {
   assert.equal(jump(part, DEV, ['id']), 'wrongKind')   // 種類不對，又是另一個網站的：先說種類
   assert.equal(jump(part, PROD, ['part', 'loc']), part)
   assert.equal(jump(loc, PROD, ['part', 'loc']), loc)
+  assert.equal(jump('LOC-KM-A-01-01', PROD, ['part']), 'wrongKind')
+  assert.equal(jump('WCB00000049', PROD, ['id', 'loc']), 'wrongKind')
   assert.equal(jump('WIFI:S:Factory;T:WPA;P:12345678;;', PROD, ['part']), 'notLabel')
 })
 
@@ -74,8 +87,9 @@ test('同時讀到好幾張：先挑種類對的，再取最靠近中央的', ()
   const loc = `${PROD}/m/?loc=12`
   assert.equal(jump([loc, part(7), part(8)], PROD, ['part']), part(7))
   assert.equal(jump([loc, part(7)], PROD), loc)
-  assert.equal(jump(['SN-20231115-0042', part(7)], PROD), part(7))   // 旁邊廠商的 QR 不影響
+  assert.equal(jump(['S/N 20231115', part(7)], PROD), part(7))   // 旁邊廠商的 QR 不影響
   assert.equal(jump([`${DEV}/m/?part=7`, part(8)], PROD), 'otherSite')   // 他對準的是另一個網站的那張，不改跳旁邊的
+  assert.equal(jump(['LOC-KM-A-01-01', 'WCB00000049', part(8)], PROD, ['part']), `${PROD}/m/?part=WCB00000049`)   // 新舊標籤貼在一起
 })
 
 test('最靠近畫面中央的排前面，框外的不算', () => {
@@ -102,7 +116,7 @@ test('一個網址帶兩種參數：跟前台一樣先看設備', () => {
 const mod = { exports: {} }
 new Function('module', 'exports', readFileSync(at('vendor/jsQR-1.4.0.js'), 'utf8'))(mod, mod.exports)
 const jsQR = mod.exports.default ?? mod.exports
-// 三張標籤的 QR 圖樣（一列一列的黑白格，base64），內容是 http://schedule.sheico.com.kh/m/?…
+// 三張以前印的標籤的 QR 圖樣（一列一列的黑白格，base64），內容是 http://schedule.sheico.com.kh/m/?…；只放代碼的格子更大，更好讀
 const QR = {
   'part=1024': { n: 29, bits: Buffer.from('/sXr/BJikG6WNrt1CmXbrBouwWp5B/qqr+AdfgCLsl/JZe8/xdZqw9EXxDWuLME4jvHsLeWguLQNw0Oj/FbnaxzIj0jacyCHPjm0/IBmvEf7jGuwRS8aus9fjdKfA26I0R8ENLG/6hatAA==', 'base64') },
   'part=1025': { n: 29, bits: Buffer.from('/twr/BBTUG6zuLt0qeXbp4YuwUVlB/qqr+AARgCjM5kqoF74/cnk+rEESg97MLCAqe2fyZ1DKZU1IGtyO0tgGtv09MbiI9MJDbQo/QBdpHf61KowRVcZumafldAOxG6p3ycEmz+P7crcgA==', 'base64') },
@@ -143,6 +157,7 @@ test('手動輸入只收 SAP 資產號或設備 QR 的網址', () => {
   assert.equal(assetFrom('http://schedule.sheico.com.kh/m/?part=1024'), null)
   assert.equal(assetFrom('http://schedule.sheico.com.kh/m/?loc=12'), null)
   assert.equal(assetFrom('1024'), null)
+  assert.equal(assetFrom('WCB00000049'), null)
 })
 
 test('不是設備、備品或儲位的 QR', () => {
@@ -161,7 +176,10 @@ test('不是設備、備品或儲位的 QR', () => {
     '16160000144',        // 11 碼
     '1616000014460',      // 13 碼
     '161600001446-0',     // 帶次編號：要等確認過舊標籤的實際內容再決定
-    'SN-20231115-0042',   // 廠商序號這類別的純文字 QR
+    '4710088412345',      // 商品條碼的號碼
+    'Lot 20231115',       // 有空白或小寫的，不是料號
+    'sn-20231115-0042',
+    'WCB00000049 ×2',
     '1616 0000 1446',
     '１６１６００００１４４６',   // 全形數字
     'https://example.com/m/?part=1024',
